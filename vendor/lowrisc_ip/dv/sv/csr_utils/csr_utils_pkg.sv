@@ -347,39 +347,48 @@ package csr_utils_pkg;
       status = UVM_IS_OK;
       return;
     end
-    fork
-      begin : isolation_fork
-        csr_field_t   csr_or_fld;
-        fork
-          begin
-            increment_outstanding_access();
-            csr_or_fld = decode_csr_or_field(ptr);
-            if (user_ftdr != null) csr_or_fld.csr.set_frontdoor(user_ftdr);
-            if (csr_or_fld.field != null) begin
-              csr_or_fld.field.read(.status(status), .value(value), .path(path), .map(map),
+    // the outputs are written through fork-local copies and copied out after
+    // the join: writing an output automatic argument of a task after a timing
+    // control is rejected inside forks by some tools (port fix B5)
+    begin
+      uvm_reg_data_t value_l;
+      uvm_status_e   status_l;
+      fork
+        begin : isolation_fork
+          csr_field_t   csr_or_fld;
+          fork
+            begin
+              increment_outstanding_access();
+              csr_or_fld = decode_csr_or_field(ptr);
+              if (user_ftdr != null) csr_or_fld.csr.set_frontdoor(user_ftdr);
+              if (csr_or_fld.field != null) begin
+                csr_or_fld.field.read(.status(status_l), .value(value_l), .path(path), .map(map),
+                                      .prior(100));
+              end else begin
+                csr_or_fld.csr.read(.status(status_l), .value(value_l), .path(path), .map(map),
                                     .prior(100));
-            end else begin
-              csr_or_fld.csr.read(.status(status), .value(value), .path(path), .map(map),
-                                  .prior(100));
+              end
+              // TODO: need to remove the frontdoor to switch back to the default,
+              // but this doesn't work: if (user_ftdr != null) ptr.set_frontdoor(null);
+              if (check == UVM_CHECK && !under_reset) begin
+                `DV_CHECK_EQ(status_l, UVM_IS_OK,
+                             $sformatf("trying to read csr/field %0s", ptr.get_full_name()),
+                             error, $sformatf("%m"))
+              end
+              decrement_outstanding_access();
             end
-            // TODO: need to remove the frontdoor to switch back to the default,
-            // but this doesn't work: if (user_ftdr != null) ptr.set_frontdoor(null);
-            if (check == UVM_CHECK && !under_reset) begin
-              `DV_CHECK_EQ(status, UVM_IS_OK,
-                           $sformatf("trying to read csr/field %0s", ptr.get_full_name()),
-                           error, $sformatf("%m"))
+            begin
+              `DV_WAIT_TIMEOUT(timeout_ns, $sformatf("%m"),
+                               $sformatf("Timeout waiting to csr_rd %0s (addr=0x%0h)",
+                                         ptr.get_full_name(), csr_or_fld.csr.get_address()))
             end
-            decrement_outstanding_access();
-          end
-          begin
-            `DV_WAIT_TIMEOUT(timeout_ns, $sformatf("%m"),
-                             $sformatf("Timeout waiting to csr_rd %0s (addr=0x%0h)",
-                                       ptr.get_full_name(), csr_or_fld.csr.get_address()))
-          end
-        join_any
-        disable fork;
-      end : isolation_fork
-    join
+          join_any
+          disable fork;
+        end : isolation_fork
+      join
+      value  = value_l;
+      status = status_l;
+    end
   endtask
 
   // backdoor read csr
@@ -653,33 +662,40 @@ package csr_utils_pkg;
                             input  uint               timeout_ns = default_timeout_ns,
                             input  uvm_reg_map        map = null,
                             input  uvm_reg_frontdoor  user_ftdr = default_user_frontdoor);
-    fork
-      begin : isolating_fork
-        uvm_status_e status;
+    // the output is written through a fork-local copy and copied out after
+    // the join: writing an output automatic argument of a task after a timing
+    // control is rejected inside forks by some tools (port fix B5)
+    begin
+      bit [31:0] data_l;
+      fork
+        begin : isolating_fork
+          uvm_status_e status;
 
-        fork
-          begin
-            increment_outstanding_access();
-            if (user_ftdr != null) ptr.set_frontdoor(user_ftdr);
-            ptr.read(.status(status), .offset(offset), .value(data), .map(map), .prior(100));
-            // TODO: need to remove the frontdoor to switch back to the default,
-            // but this doesn't work: if (user_ftdr != null) ptr.set_frontdoor(null);
-            if (check == UVM_CHECK && !under_reset) begin
-              `DV_CHECK_EQ(status, UVM_IS_OK,
-                           $sformatf("trying to read mem %0s", ptr.get_full_name()),
-                           error, $sformatf("%m"))
+          fork
+            begin
+              increment_outstanding_access();
+              if (user_ftdr != null) ptr.set_frontdoor(user_ftdr);
+              ptr.read(.status(status), .offset(offset), .value(data_l), .map(map), .prior(100));
+              // TODO: need to remove the frontdoor to switch back to the default,
+              // but this doesn't work: if (user_ftdr != null) ptr.set_frontdoor(null);
+              if (check == UVM_CHECK && !under_reset) begin
+                `DV_CHECK_EQ(status, UVM_IS_OK,
+                             $sformatf("trying to read mem %0s", ptr.get_full_name()),
+                             error, $sformatf("%m"))
+              end
+              decrement_outstanding_access();
             end
-            decrement_outstanding_access();
-          end
-          begin : mem_rd_timeout
-            `DV_WAIT_TIMEOUT(timeout_ns, $sformatf("%m"),
-                             $sformatf("Timeout waiting to mem_rd %0s (addr=0x%0h)",
-                                       ptr.get_full_name(), offset))
-          end
-        join_any
-        disable fork;
-      end : isolating_fork
-    join
+            begin : mem_rd_timeout
+              `DV_WAIT_TIMEOUT(timeout_ns, $sformatf("%m"),
+                               $sformatf("Timeout waiting to mem_rd %0s (addr=0x%0h)",
+                                         ptr.get_full_name(), offset))
+            end
+          join_any
+          disable fork;
+        end : isolating_fork
+      join
+      data = data_l;
+    end
   endtask : mem_rd_sub
 
   task automatic mem_wr(input uvm_mem             ptr,

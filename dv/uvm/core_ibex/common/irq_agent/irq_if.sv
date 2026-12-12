@@ -11,7 +11,11 @@ interface irq_if(input clk);
   logic        irq_nm;       // non-maskable interrupt
 
   clocking driver_cb @(posedge clk);
+`ifndef VERILATOR
+    // per-clocking-event edge overrides are unsupported by the tool;
+    // there the outputs keep the default #0 skew (driven at posedge)
     default output negedge;
+`endif
     input   reset;
     output  irq_software;
     output  irq_timer;

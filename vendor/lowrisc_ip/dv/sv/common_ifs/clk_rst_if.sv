@@ -17,13 +17,11 @@ interface clk_rst_if (
   inout rst_n
 );
 
-`ifndef VERILATOR
-  // include macros and import pkgs
-  `include "dv_macros.svh"
-  `include "uvm_macros.svh"
-  import uvm_pkg::*;
-  import common_ifs_pkg::*;
-`endif
+// include macros and import pkgs
+`include "dv_macros.svh"
+`include "uvm_macros.svh"
+import uvm_pkg::*;
+import common_ifs_pkg::*;
 
   // Enables clock to be generated and driven by this interface.
   bit drive_clk;
@@ -35,7 +33,15 @@ interface clk_rst_if (
   bit drive_rst_n;
 
   // The internal output reset value.
+`ifdef VERILATOR
+  // 2-state simulators have no X->0 transition at time 0: start the reset
+  // driver high so that apply_reset() produces a real 1->0 negedge, which is
+  // what applies async resets in clock-gated domains that never tick during
+  // the reset window (the 4-state X->0 negedge equivalent)
+  logic o_rst_n = 1'b1;
+`else
   logic o_rst_n;
+`endif
 
   // This event is used to start the initial block driving the clock after set_active sets
   // the values of drive_clk and drive_rst_n.

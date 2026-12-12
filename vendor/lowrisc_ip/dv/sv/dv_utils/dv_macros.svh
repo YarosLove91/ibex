@@ -627,6 +627,22 @@
 //
 // This macro must be invoked in an interface or module.
 `ifndef DV_CREATE_SIGNAL_PROBE_FUNCTION
+`ifdef VERILATOR
+  // force/release probes conflict with virtual-interface value-change
+  // triggers of the probed clocking-input signals (a trigger on a
+  // forceable vector is unsupported by the tool). Sample-only variant:
+  // a force/release attempt fails loudly instead of silently probing.
+`define DV_CREATE_SIGNAL_PROBE_FUNCTION(FUNC_NAME_, SIGNAL_PATH_, SIGNAL_WIDTH_ = uvm_pkg::UVM_HDL_MAX_WIDTH) \
+  function static logic [SIGNAL_WIDTH_-1:0] FUNC_NAME_(dv_utils_pkg::signal_probe_e kind,     \
+                                                       logic [SIGNAL_WIDTH_-1:0] value = '0); \
+    case (kind)                                                                               \
+      dv_utils_pkg::SignalProbeSample: ;                                                      \
+      default: `uvm_fatal(`"FUNC_NAME_`", {"force/release signal probes are unsupported ",   \
+                                           "on this simulator, kind=", $sformatf("%0d", kind)}) \
+    endcase                                                                                   \
+    return SIGNAL_PATH_;                                                                      \
+  endfunction
+`else
 `define DV_CREATE_SIGNAL_PROBE_FUNCTION(FUNC_NAME_, SIGNAL_PATH_, SIGNAL_WIDTH_ = uvm_pkg::UVM_HDL_MAX_WIDTH) \
   function static logic [SIGNAL_WIDTH_-1:0] FUNC_NAME_(dv_utils_pkg::signal_probe_e kind,     \
                                                        logic [SIGNAL_WIDTH_-1:0] value = '0); \
@@ -638,6 +654,7 @@
     endcase                                                                                   \
     return SIGNAL_PATH_;                                                                      \
   endfunction
+`endif
 `endif
 
 // Usage:`OTDBG(( string ))

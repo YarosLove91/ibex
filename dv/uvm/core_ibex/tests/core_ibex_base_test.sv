@@ -281,7 +281,14 @@ class core_ibex_base_test extends uvm_test;
 
   // Backdoor-load a test binary (in .vmem format) into the DUT memory model
   function void load_vmem_to_dut_mem(string vmem_file);
+`ifdef VERILATOR
+    // readmemh into a class-member (associative) array is unsupported by the
+    // tool; the discrete_debug_module vmem path is not ported (B7)
+    `uvm_fatal(`gfn, {"load_vmem_to_dut_mem: readmemh into a class member ",
+                      "is unsupported on this simulator (vmem path not ported)"})
+`else
     $readmemh(vmem_file, mem.system_memory);
+`endif
   endfunction
 
   // Backdoor-load the test binary file into the DUT memory model

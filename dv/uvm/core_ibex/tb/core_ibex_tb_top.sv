@@ -383,6 +383,17 @@ module core_ibex_tb_top;
   assign data_mem_vif.m_mode_access =
     dut.u_ibex_top.u_ibex_core.priv_mode_lsu == ibex_pkg::PRIV_LVL_M;
 
+`ifdef VERILATOR
+  // VCD dumping for the port (build with TRACE=1, run with +dump_vcd);
+  // commercial simulators keep their native WAVES flow (vcs.tcl etc.)
+  initial begin
+    if ($test$plusargs("dump_vcd")) begin
+      $dumpfile("waves.vcd");
+      $dumpvars(0, core_ibex_tb_top);
+    end
+  end
+`endif
+
   initial begin
     // Drive the clock and reset lines. Reset everything and start the clock at the beginning of
     // time
@@ -434,10 +445,16 @@ module core_ibex_tb_top;
   // Manually set unused_assert_connected = 1 to disable the AssertConnected_A assertion for
   // prim_count in case lockstep (set by SecureIbex) is enabled and the lockstep offset is
   // larger than 1. If not disabled, DV fails.
+`ifndef VERILATOR
+  // Guarded for the Verilator port: the tool resolves dotted references even in
+  // INACTIVE generate branches, so the gen_lockstep XMR below fails to link for
+  // SecureIbex=0 configs; under VERILATOR prim_assert maps to dummy macros, so
+  // AssertConnected_A does not exist and this override is a no-op anyway.
   if (SecureIbex && LockstepOffset > 1) begin : gen_disable_count_check
     assign dut.u_ibex_top.gen_lockstep.u_ibex_lockstep.gen_reset_counter.u_rst_shadow_cnt.
           unused_assert_connected = 1;
   end
+`endif
 
   ibex_pkg::ctrl_fsm_e controller_state;
   logic                controller_handle_irq;

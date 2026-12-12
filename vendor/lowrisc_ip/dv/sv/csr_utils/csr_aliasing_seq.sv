@@ -33,7 +33,7 @@ class csr_aliasing_seq extends csr_base_seq;
 
   // Write random values to each register in the list, running the sequences in parallel for maximum
   // throughput.
-  extern local task randomize_chunk(const ref uvm_reg registers[$]);
+  extern local task randomize_chunk(ref uvm_reg registers[$]);
 
   // Read back csr using csr_rd_check and checking against the register model. Mask the comparison
   // using get_mask_excl_fields (to avoid checking the values of fields that are not modelled).
@@ -51,7 +51,7 @@ class csr_aliasing_seq extends csr_base_seq;
 
   // Return a random subset of reg_queue with m_reads_per_chunk registers (or the entire list if
   // there aren't that many)
-  extern local function reg_queue_t sample_reg_list(const ref uvm_reg reg_queue[$]);
+  extern local function reg_queue_t sample_reg_list(ref uvm_reg reg_queue[$]);
 endclass
 
 function csr_aliasing_seq::new(string name="");
@@ -127,7 +127,7 @@ task csr_aliasing_seq::randomize_register(uvm_reg csr);
   csr_wr(.ptr(csr), .value(wdata), .predict(!external_checker));
 endtask
 
-task csr_aliasing_seq::randomize_chunk(const ref uvm_reg registers[$]);
+task csr_aliasing_seq::randomize_chunk(ref uvm_reg registers[$]);
   fork : isolation_fork begin
     foreach (registers[i]) begin
       automatic uvm_reg _reg = registers[i];
@@ -164,7 +164,7 @@ task csr_aliasing_seq::test_chunk(uvm_reg write_list[$], uvm_reg read_list[$]);
 endtask
 
 function csr_aliasing_seq::reg_queue_t
-  csr_aliasing_seq::sample_reg_list(const ref uvm_reg reg_queue[$]);
+  csr_aliasing_seq::sample_reg_list(ref uvm_reg reg_queue[$]);
 
   uvm_reg ret[$] = reg_queue;
   ret.shuffle();

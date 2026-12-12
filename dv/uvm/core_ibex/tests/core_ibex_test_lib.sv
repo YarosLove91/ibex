@@ -582,7 +582,7 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
       if (data_req != '0 && data_write == 1'b1) begin
         data_addr = dut_vif.signal_probe_ic_data_addr(dv_utils_pkg::SignalProbeSample);
         for (int unsigned i = 0; i < num_ways; i++) begin
-          if (data_req[i]) data_valid[i][data_addr] = 1'b1;
+          if (data_req[i]) data_valid[i][data_addr[31:0]] = 1'b1;
         end
       end
       // Set tag entries to valid based on tag writes.
@@ -591,7 +591,7 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
       if (tag_req != '0 && tag_write == 1'b1) begin
         tag_addr = dut_vif.signal_probe_ic_tag_addr(dv_utils_pkg::SignalProbeSample);
         for (int unsigned i = 0; i < num_ways; i++) begin
-          if (tag_req[i]) tag_valid[i][tag_addr] = 1'b1;
+          if (tag_req[i]) tag_valid[i][tag_addr[31:0]] = 1'b1;
         end
       end
     end
@@ -613,7 +613,7 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
 
         // Find out which data ways are valid and used in this clock cycle.
         for (int unsigned i = 0; i < num_ways; i++) begin
-          if (data_req[i] && data_valid[i][data_addr]) valid_and_used_ways.push_back(i);
+          if (data_req[i] && data_valid[i][data_addr[31:0]]) valid_and_used_ways.push_back(i);
         end
 
         // The response comes in the next clock cycle, so wait one cycle.
@@ -693,7 +693,7 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
 
         // Find out which tag ways are valid and used in this clock cycle.
         for (int unsigned i = 0; i < num_ways; i++) begin
-          if (tag_req[i] && tag_valid[i][tag_addr]) valid_and_used_ways.push_back(i);
+          if (tag_req[i] && tag_valid[i][tag_addr[31:0]]) valid_and_used_ways.push_back(i);
         end
 
         // The response comes in the next clock cycle, so wait one cycle.

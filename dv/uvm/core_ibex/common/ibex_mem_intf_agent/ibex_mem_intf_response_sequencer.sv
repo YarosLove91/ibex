@@ -13,7 +13,12 @@ class ibex_mem_intf_response_sequencer extends uvm_sequencer #(ibex_mem_intf_seq
   uvm_analysis_imp #(int, ibex_mem_intf_response_sequencer) outstanding_accesses_imp;
   ibex_mem_intf_response_agent_cfg cfg;
 
+`ifdef VERILATOR
+  // null initialization of an event variable is unsupported by the tool
+  event monitor_tick;
+`else
   event monitor_tick = null;
+`endif
   int outstanding_accesses = 0;
 
   `uvm_component_utils(ibex_mem_intf_response_sequencer)
